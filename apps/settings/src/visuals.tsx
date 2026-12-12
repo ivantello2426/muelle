@@ -305,13 +305,20 @@ export function DockClockPreview({ on, weather, order, locale, wallpaper }: {
 
 /** A fixed dock item with its own icon, as the dock shows it. Start is drawn
  * as the dock draws it (`Gfx::start_brush`): a blue tile, top to bottom
- * lighter to deeper, with the white Windows logo. */
+ * lighter to deeper, with the Finder's face. */
 export function DockItemPreview({ item }: { item: "start" | "explorer" | "downloads" | "trash" }) {
   if (item === "start") {
     return <svg className="dock-item" viewBox="0 0 48 48" aria-hidden="true">
       <defs><linearGradient id="start-tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#66ccff" /><stop offset="1" stopColor="#0a6bf2" /></linearGradient></defs>
       <rect x="3.84" y="3.84" width="40.32" height="40.32" rx="9.07" fill="url(#start-tile)" />
-      {[[14, 14], [25, 14], [14, 25], [25, 25]].map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="10" height="10" fill="#fff" fillOpacity=".97" />)}
+      <g transform="translate(3.84 3.84) scale(.4032)">
+        <path d="M55 0H77.5C89.9 0 100 10.1 100 22.5V77.5C100 89.9 89.9 100 77.5 100H61C57 88 55 74 55 57H43C43 38 47 18 55 0Z" fill="#edf5ff" />
+        <g fill="none" stroke="#0a2657" strokeLinecap="round">
+          <path d="M55 0C47 18 43 38 43 57H55C55 74 57 88 61 100" strokeWidth="4" strokeLinecap="butt" />
+          <path d="M27 31.5v8M74 31.5v8" strokeWidth="7" />
+          <path d="M19 68C37 87 65 87 82 68" strokeWidth="5.5" />
+        </g>
+      </g>
     </svg>;
   }
   const icon = item === "explorer" ? explorerIcon : item === "downloads" ? downloadsIcon : trashIcon;

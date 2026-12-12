@@ -6,6 +6,19 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [0.1.37]
+
+### English
+
+- The Start button in the dock now shows the macOS Finder face on its blue tile
+  instead of the Windows logo, and Settings previews it the same way.
+
+### Español
+
+- El botón de Inicio del dock ahora muestra la cara del Finder de macOS sobre su
+  fondo azul en lugar del logotipo de Windows, y la vista previa de Ajustes lo
+  muestra igual.
+
 ## [0.1.36]
 
 ### English

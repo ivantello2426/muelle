@@ -52,8 +52,9 @@ use windows::{
             Direct2D::{
                 Common::{
                     D2D_RECT_F, D2D_SIZE_U, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_BEZIER_SEGMENT,
-                    D2D1_COLOR_F, D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_END_CLOSED,
-                    D2D1_GRADIENT_STOP, D2D1_PIXEL_FORMAT,
+                    D2D1_COLOR_F, D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_BEGIN_HOLLOW,
+                    D2D1_FIGURE_END_CLOSED, D2D1_FIGURE_END_OPEN, D2D1_GRADIENT_STOP,
+                    D2D1_PIXEL_FORMAT,
                 },
                 D2D1_BITMAP_OPTIONS_NONE, D2D1_BITMAP_PROPERTIES1,
                 D2D1_BUFFER_PRECISION_8BPC_UNORM, D2D1_COLOR_INTERPOLATION_MODE_PREMULTIPLIED,
@@ -62,7 +63,8 @@ use windows::{
                 D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC,
                 D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES,
                 D2D1_PRIMITIVE_BLEND_COPY, D2D1_PRIMITIVE_BLEND_SOURCE_OVER, D2D1_ROUNDED_RECT,
-                D2D1CreateDevice, ID2D1Device, ID2D1DeviceContext, ID2D1Multithread,
+                D2D1CreateDevice, ID2D1Device, ID2D1DeviceContext, ID2D1GeometrySink,
+                ID2D1Multithread,
             },
             Direct3D::D3D_DRIVER_TYPE_WARP,
             Direct3D11::{
@@ -1181,29 +1183,7 @@ impl Gfx {
                     &gradient,
                 );
 
-                // The Windows logo: four square panes split by a thin gap
-                // (0.85 of 18.5 units in its SVG), on whole pixels so the
-                // edges stay sharp at every icon size.
-                let white = dc.CreateSolidColorBrush(&rgb(1.0, 1.0, 1.0, 0.97), None)?;
-                let logo = (size * 0.44).round();
-                let gap = (logo * 0.046).round().max(1.0);
-                let pane = ((logo - gap) / 2.0).floor();
-                let origin = ((size - (2.0 * pane + gap)) / 2.0).round();
-                for row in 0..2 {
-                    for column in 0..2 {
-                        let left = origin + column as f32 * (pane + gap);
-                        let top = origin + row as f32 * (pane + gap);
-                        dc.FillRectangle(
-                            &D2D_RECT_F {
-                                left,
-                                top,
-                                right: left + pane,
-                                bottom: top + pane,
-                            },
-                            &white,
-                        );
-                    }
-                }
+                paint_finder_face(dc, inset, size - 2.0 * inset)?;
             }
             Ok(())
         })
@@ -1824,6 +1804,97 @@ impl Gfx {
             height,
         })
     }
+}
+
+/// The Finder's face over a blue tile of `side` pixels at (`inset`, `inset`):
+/// the white right half, the profile between both, the eyes and the smile.
+/// Points are percentages of the tile.
+fn paint_finder_face(dc: &ID2D1DeviceContext, inset: f32, side: f32) -> Result<()> {
+    let k = side / 100.0;
+    let pt = |x: f32, y: f32| Vector2 {
+        X: inset + x * k,
+        Y: inset + y * k,
+    };
+    let curve = |sink: &ID2D1GeometrySink, c1: Vector2, c2: Vector2, end: Vector2| {
+        // SAFETY: Called only between `BeginFigure` and `EndFigure` of `sink`.
+        unsafe {
+            sink.AddBezier(&D2D1_BEZIER_SEGMENT {
+                point1: c1,
+                point2: c2,
+                point3: end,
+            });
+        }
+    };
+    // SAFETY: Geometries and brushes outlive the drawing calls; each sink is
+    // closed before its geometry is drawn.
+    unsafe {
+        let factory = dc.GetFactory()?;
+        let white = dc.CreateSolidColorBrush(&rgb(0.93, 0.96, 1.0, 1.0), None)?;
+        let ink = dc.CreateSolidColorBrush(&rgb(0.04, 0.15, 0.34, 1.0), None)?;
+
+        // The right half, with the tile's rounded corners.
+        let half = factory.CreatePathGeometry()?;
+        let sink = half.Open()?;
+        sink.BeginFigure(pt(55.0, 0.0), D2D1_FIGURE_BEGIN_FILLED);
+        sink.AddLine(pt(77.5, 0.0));
+        curve(&sink, pt(89.9, 0.0), pt(100.0, 10.1), pt(100.0, 22.5));
+        sink.AddLine(pt(100.0, 77.5));
+        curve(&sink, pt(100.0, 89.9), pt(89.9, 100.0), pt(77.5, 100.0));
+        sink.AddLine(pt(61.0, 100.0));
+        curve(&sink, pt(57.0, 88.0), pt(55.0, 74.0), pt(55.0, 57.0));
+        sink.AddLine(pt(43.0, 57.0));
+        curve(&sink, pt(43.0, 38.0), pt(47.0, 18.0), pt(55.0, 0.0));
+        sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+        sink.Close()?;
+        dc.FillGeometry(&half, &white, None);
+
+        let profile = factory.CreatePathGeometry()?;
+        let sink = profile.Open()?;
+        sink.BeginFigure(pt(55.0, 0.0), D2D1_FIGURE_BEGIN_HOLLOW);
+        curve(&sink, pt(47.0, 18.0), pt(43.0, 38.0), pt(43.0, 57.0));
+        sink.AddLine(pt(55.0, 57.0));
+        curve(&sink, pt(55.0, 74.0), pt(57.0, 88.0), pt(61.0, 100.0));
+        sink.EndFigure(D2D1_FIGURE_END_OPEN);
+        sink.Close()?;
+        dc.DrawGeometry(&profile, &ink, 4.0 * k, None);
+
+        for x in [27.0, 74.0] {
+            let eye = D2D_RECT_F {
+                left: inset + (x - 3.5) * k,
+                top: inset + 28.0 * k,
+                right: inset + (x + 3.5) * k,
+                bottom: inset + 43.0 * k,
+            };
+            dc.FillRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect: eye,
+                    radiusX: 3.5 * k,
+                    radiusY: 3.5 * k,
+                },
+                &ink,
+            );
+        }
+
+        let smile = factory.CreatePathGeometry()?;
+        let sink = smile.Open()?;
+        sink.BeginFigure(pt(19.0, 68.0), D2D1_FIGURE_BEGIN_HOLLOW);
+        curve(&sink, pt(37.0, 87.0), pt(65.0, 87.0), pt(82.0, 68.0));
+        sink.EndFigure(D2D1_FIGURE_END_OPEN);
+        sink.Close()?;
+        dc.DrawGeometry(&smile, &ink, 5.5 * k, None);
+        // Round ends for the smile.
+        for point in [pt(19.0, 68.0), pt(82.0, 68.0)] {
+            dc.FillEllipse(
+                &D2D1_ELLIPSE {
+                    point,
+                    radiusX: 2.75 * k,
+                    radiusY: 2.75 * k,
+                },
+                &ink,
+            );
+        }
+    }
+    Ok(())
 }
 
 fn draw_image(
