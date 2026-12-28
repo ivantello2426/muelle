@@ -215,7 +215,12 @@ impl App {
         let search_changed = config.search != self.config.search
             || config.appearance != self.config.appearance
             || config.language != self.config.language;
-        let follow_changed = config.menu_bar_dim_inactive != self.config.menu_bar_dim_inactive;
+        let dock_shown_changed = config.show_dock != self.config.show_dock;
+        let taskbar_changed = config.hides_windows_taskbar() != self.config.hides_windows_taskbar();
+        // The dock hides or shows through the same state a full-screen app
+        // uses, which `update_fullscreen` recomputes.
+        let follow_changed =
+            config.menu_bar_dim_inactive != self.config.menu_bar_dim_inactive || dock_shown_changed;
         let moved = config.dock_position != self.config.dock_position
             || config.dock_monitor != self.config.dock_monitor;
         apply_explorer_pin(&mut self.roster, config.pin_explorer);
@@ -227,6 +232,10 @@ impl App {
         self.config = config;
         if search_changed {
             crate::search_worker::sync(self.config.search.enabled);
+        }
+        if taskbar_changed {
+            // The Windows taskbar comes back, or Muelle takes it again.
+            self.request_taskbar(false)?;
         }
         if greet {
             self.greet_companion();
@@ -368,6 +377,7 @@ impl App {
     /// Creates or removes the menu bar to match the settings.
     pub(super) fn apply_menu_bar_setting(&mut self) {
         let widgets = MenuBarWidgets {
+            island_only: self.config.island_only(),
             island_style: self.config.menu_bar_island_style,
             island_hover_expand: self.config.menu_bar_island_hover_expand,
             music_visualizer: self.config.menu_bar_music_visualizer,

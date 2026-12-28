@@ -604,6 +604,9 @@ struct StageKey {
     bin_full: bool,
     auto_hide: bool,
     smart_hide: bool,
+    /// Whether the Dock shows at all (`Config::show_dock`): off, it reserves
+    /// no strip of the screen.
+    shown: bool,
     icon_size: u32,
     density: DockDensity,
     max_scale: f32,

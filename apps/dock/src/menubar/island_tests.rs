@@ -152,6 +152,7 @@ fn each_bar_keeps_its_own_popup_clicks() {
         panel: (650, 1250),
         panel_bottom: 400,
         speaker: (0, 0),
+        island_only: false,
     };
     let monitor = HitZones {
         bar_top: 0,
@@ -160,6 +161,7 @@ fn each_bar_keeps_its_own_popup_clicks() {
         panel: (2600, 3100),
         panel_bottom: 330,
         speaker: (3600, 3620),
+        island_only: false,
     };
     set_hit_zones(1, Some(laptop));
     set_hit_zones(2, Some(monitor));
@@ -178,6 +180,58 @@ fn each_bar_keeps_its_own_popup_clicks() {
     set_hit_zones(2, None);
     assert!(!hit_zones(2).keeps(at(2800, 10)));
     set_hit_zones(1, None);
+}
+
+#[test]
+fn a_hidden_island_is_called_only_from_the_top_edge_where_it_hangs() {
+    use super::visibility::{island_edge_zone, near_island};
+    let bounds = RECT {
+        left: 0,
+        top: 0,
+        right: 1920,
+        bottom: 28,
+    };
+    let island = Span {
+        left: 860.0,
+        right: 1060.0,
+    };
+    let zone = island_edge_zone(bounds, island);
+    assert!(zone.is_some(), "an island with something to show");
+    let zone = zone.unwrap_or_default();
+    // The strip is the island's width plus a little, not the whole top edge.
+    assert!(zone.left > 800 && zone.left < 860);
+    assert!(zone.right > 1060 && zone.right < 1120);
+    assert_eq!((zone.top, zone.bottom), (0, 28));
+    assert!(near_island(island, 900.0) && near_island(island, 850.0));
+    assert!(!near_island(island, 300.0) && !near_island(island, 1500.0));
+    // Nothing to show: nothing calls it, and no place is "on" it.
+    assert!(island_edge_zone(bounds, Span::default()).is_none());
+    assert!(!near_island(Span::default(), 0.0));
+}
+
+#[test]
+fn an_island_alone_takes_the_pointer_only_where_it_is() {
+    let zones = HitZones {
+        bar_top: 0,
+        bar_bottom: 28,
+        triggers: (800, 1100),
+        panel: (750, 1150),
+        panel_bottom: 300,
+        speaker: (0, 0),
+        island_only: true,
+    };
+    // In the bar's row, only the island is the bar's; the popup under it too.
+    assert!(!zones.passes(900, 10));
+    assert!(zones.passes(300, 10));
+    assert!(zones.passes(1500, 10));
+    assert!(!zones.passes(900, 200));
+    assert!(zones.passes(300, 200));
+    // With a whole bar, its row is the bar's everywhere.
+    let bar = HitZones {
+        island_only: false,
+        ..zones
+    };
+    assert!(!bar.passes(300, 10));
 }
 
 #[test]

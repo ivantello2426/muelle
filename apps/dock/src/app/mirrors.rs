@@ -210,7 +210,7 @@ unsafe extern "system" fn mirror_dock_wndproc(
 
 impl App {
     pub(super) fn sync_dock_mirrors(&mut self, primary_screen: RECT) -> Result<()> {
-        if !self.config.dock_all_displays {
+        if !self.config.dock_all_displays || !self.config.show_dock {
             self.dock_mirrors.clear();
             return Ok(());
         }
@@ -260,6 +260,7 @@ impl App {
             bin_full: self.bin_full,
             auto_hide: false,
             smart_hide: false,
+            shown: true,
             icon_size: self.config.icon_size,
             density: self.config.dock_density,
             max_scale: self.config.max_scale(),
@@ -333,7 +334,7 @@ impl App {
             margin,
         );
         let frame = DockFrame::new(edge, (dock_x, dock_y), dock.height);
-        let strip = if self.config.hides_automatically() {
+        let strip = if self.config.hides_automatically() || !self.config.show_dock {
             0
         } else {
             (dock.height + margin + px(key.window_gap as f32)) as i32

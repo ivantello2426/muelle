@@ -6,6 +6,28 @@ copies the section of the version being published into the GitHub release.
 Cada versión lista sus cambios en inglés y en español. El flujo de publicación
 copia la sección de la versión que se publica a la release de GitHub.
 
+## [0.1.38]
+
+### English
+
+- New "Show the Dock" switch in Settings → Dock. Turned off, the Dock does not
+  appear, no space is kept for it, and Windows gets its taskbar back; the menu
+  bar keeps working.
+- New "Island only" option in Settings → Menu bar. It hides the bar and leaves
+  just the music or AI usage island, which stays out of sight until the pointer
+  rests on the top center of the screen. No space is reserved, so it never
+  covers other windows, and clicks pass through everywhere but the island.
+
+### Español
+
+- Nuevo interruptor «Mostrar el dock» en Ajustes → Dock. Apagado, el dock no
+  aparece, no se reserva espacio para él y Windows recupera su barra de tareas;
+  la barra superior sigue funcionando.
+- Nueva opción «Solo la isla» en Ajustes → Barra superior. Oculta la barra y
+  deja solo la isla de música o de uso de IA arriba de la pantalla, sin reservar
+  espacio. Queda oculta hasta que el mouse se detiene en el centro de arriba, así
+  que no tapa otras ventanas, y los clics pasan por todo lo que no sea la isla.
+
 ## [0.1.37]
 
 ### English

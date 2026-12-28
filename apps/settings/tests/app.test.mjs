@@ -478,7 +478,7 @@ test("retired Windows status-item overrides expose no controls and create no sav
     try {
       const controls = [...elements(view.body())].filter((node) => "checked" in node.props);
       assert.deepEqual(controls.map((node) => node.props.label), [texts[language].menuBarShow,
-        texts[language].menuBarMusic, texts[language].aiUsage,
+        texts[language].menuBarIslandOnly, texts[language].menuBarMusic, texts[language].aiUsage,
         texts[language].accessoryBattery, texts[language].menuBarSystemMonitor,
         texts[language].menuBarNotifications, texts[language].menuBarAllDisplays,
         texts[language].menuBarDimInactive, texts[language].islandHoverExpand, texts[language].musicVisualizer,
@@ -507,6 +507,34 @@ test("menu bar extras start on and each saves only its own choice", async () => 
       assert.deepEqual(view.calls.at(-1), { [key]: false });
     }
   } finally { unmount(); }
+});
+
+test("the dock and the bar's contents can be turned off separately, each saving only its own choice", async () => {
+  for (const [section, key, label] of [
+    ["dock", "showDock", texts.en.showDock],
+    ["menubar", "menuBarIslandOnly", texts.en.menuBarIslandOnly],
+  ]) {
+    const view = fixture(section, {});
+    const unmount = await view.mount();
+    try {
+      const checked = () => [...elements(view.body())].find((node) =>
+        node.props.label === label && "checked" in node.props).props.checked;
+      // Older files have neither: the dock shows and the bar keeps all its items.
+      assert.equal(checked(), key === "showDock", key);
+      view.change(label, key !== "showDock");
+      view.fire(32);
+      await settle();
+      assert.deepEqual(view.calls.at(-1), { [key]: key !== "showDock" });
+    } finally { unmount(); }
+  }
+});
+
+test("the island-only choice needs the island: its row closes when music and AI usage are both off", () => {
+  const open = (config) => [...elements(fixture("menubar", config).body())]
+    .find((node) => node.props.label === texts.en.menuBarIslandOnly && "open" in node.props).props.open;
+  assert.equal(open({ menuBarMusic: true, aiUsage: false }), true);
+  assert.equal(open({ menuBarMusic: false, aiUsage: true }), true);
+  assert.equal(open({ menuBarMusic: false, aiUsage: false }), false);
 });
 
 test("music visualizer previews only the equalizer bars and follows the toggle", () => {

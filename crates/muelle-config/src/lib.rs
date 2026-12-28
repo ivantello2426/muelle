@@ -84,6 +84,9 @@ pub struct Config {
     pub dock_window_gap: u32,
     pub dock_density: DockDensity,
     pub dock_auto_hide_speed: DockAutoHideSpeed,
+    /// Show the Dock. Off, no Dock window appears and Muelle gives the
+    /// Windows taskbar back; the menu bar and its island keep working.
+    pub show_dock: bool,
     pub show_start: bool,
     pub show_trash: bool,
     pub show_downloads: bool,
@@ -134,6 +137,12 @@ pub struct Config {
     /// Optional override folder for the local music library. `None` scans the
     /// user's Windows Music library (`FOLDERID_Music`).
     pub menu_bar_music_folder: Option<String>,
+    /// Only the island: no bar behind it, no clock or status items and no
+    /// strip kept free at the top of the screen. It stays out of sight until
+    /// the pointer rests on the top edge where it hangs, so it never covers
+    /// the windows below. The island itself still needs `menu_bar_music` or
+    /// `ai_usage`; see `Config::island_only`.
+    pub menu_bar_island_only: bool,
     /// Visual style and placement of the music and AI usage island in the menu bar.
     pub menu_bar_island_style: IslandStyle,
     /// Expand the music or AI usage island automatically on pointer hover.
@@ -618,6 +627,20 @@ impl Config {
         self.auto_hide || self.smart_hide
     }
 
+    /// Only the menu bar's island is in use: the bar is on, the island has
+    /// something to show (music or AI usage) and "island only" is chosen.
+    #[must_use]
+    pub fn island_only(&self) -> bool {
+        self.menu_bar && self.menu_bar_island_only && (self.menu_bar_music || self.ai_usage)
+    }
+
+    /// Whether Muelle keeps the Windows taskbar hidden: only the Dock replaces
+    /// it. Without the Dock, the taskbar is Windows' again.
+    #[must_use]
+    pub fn hides_windows_taskbar(&self) -> bool {
+        self.show_dock
+    }
+
     /// Brings out-of-range values (a hand-edited file) back into range.
     #[must_use]
     pub fn sanitized(mut self) -> Self {
@@ -693,6 +716,7 @@ impl Default for Config {
             dock_position: DockPosition::Bottom,
             dock_density: DockDensity::Normal,
             dock_auto_hide_speed: DockAutoHideSpeed::Fast,
+            show_dock: true,
             show_start: true,
             show_trash: true,
             show_downloads: true,
@@ -713,6 +737,7 @@ impl Default for Config {
             menu_bar_music_visualizer: true,
             menu_bar_local_music: false,
             menu_bar_music_folder: None,
+            menu_bar_island_only: false,
             menu_bar_island_style: IslandStyle::Notch,
             menu_bar_island_hover_expand: false,
             menu_bar_notifications: false,
@@ -1162,6 +1187,40 @@ mod tests {
             DockAutoHideSpeed::Fast
         );
         Ok(())
+    }
+
+    #[test]
+    fn older_configs_keep_the_dock_and_the_whole_menu_bar() -> Result<(), serde_json::Error> {
+        let older: Config = serde_json::from_str(r#"{"iconSize":64}"#)?;
+        assert!(older.show_dock && !older.menu_bar_island_only);
+        let island: Config =
+            serde_json::from_str(r#"{"showDock":false,"menuBarIslandOnly":true}"#)?;
+        assert!(!island.show_dock && island.menu_bar_island_only);
+        assert_eq!(
+            serde_json::from_str::<Config>(&serde_json::to_string(&island)?)?,
+            island
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn only_the_dock_hides_the_windows_taskbar() {
+        let mut config = Config::default();
+        // The default: the Dock replaces the taskbar.
+        assert!(config.hides_windows_taskbar());
+        // No Dock: the taskbar is Windows' again.
+        config.show_dock = false;
+        assert!(!config.hides_windows_taskbar());
+        // No Dock and only the island: the taskbar stays Windows' too.
+        config.menu_bar_island_only = true;
+        assert!(config.island_only() && !config.hides_windows_taskbar());
+        // An island with nothing to show, or no bar at all, is not "island only".
+        config.menu_bar_music = false;
+        config.ai_usage = false;
+        assert!(!config.island_only());
+        config.menu_bar_music = true;
+        config.menu_bar = false;
+        assert!(!config.island_only());
     }
 
     #[test]

@@ -127,6 +127,8 @@ export interface Config {
   dockMonitor: string | null;
   /** Show simultaneous Docks on every connected display at the same time. */
   dockAllDisplays?: boolean;
+  /** Show the Dock. Off, the Windows taskbar comes back and only the menu bar remains. */
+  showDock?: boolean;
   dockApps?: DockApps;
   dockEdgeGap: number;
   /** Space between the dock and maximized windows; 0 lets them touch. */
@@ -155,6 +157,8 @@ export interface Config {
   menuBarLocalMusic?: boolean;
   /** Optional custom folder for local music; null uses the Windows Music folder. */
   menuBarMusicFolder?: string | null;
+  /** Only the music or AI island at the top: no bar behind it and no space reserved. */
+  menuBarIslandOnly?: boolean;
   menuBarIslandStyle: IslandStyle;
   /** Expand the music or AI usage island automatically on pointer hover. */
   menuBarIslandHoverExpand?: boolean;

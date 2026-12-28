@@ -184,7 +184,7 @@ impl App {
         }
         // From the settings, not the live bar: at startup the dock is placed
         // before the bar exists, and it must not move once the bar appears.
-        if !self.config.menu_bar || self.config.menu_bar_auto_hide {
+        if !self.config.menu_bar || self.config.menu_bar_auto_hide || self.config.island_only() {
             return 0;
         }
         // With a copy of the bar on every display, each display has one.
@@ -278,7 +278,8 @@ impl App {
     pub(super) fn edge_changed(&mut self) -> Result<()> {
         // Explorer can recreate a secondary taskbar while the dock is running.
         // Check on monitor entry so it is transparent before the edge dwell.
-        if self.config.hides_automatically()
+        if self.config.hides_windows_taskbar()
+            && self.config.hides_automatically()
             && self.taskbar_worker.is_none()
             && taskbar::needs_visibility_repair()
         {
@@ -399,7 +400,7 @@ impl App {
             ));
             self.amount = Spring::at(0.0, HOVER_OMEGA);
             self.slide = Spring::at(1.0, self.config.dock_auto_hide_speed.omega());
-            self.fullscreen = false;
+            self.fullscreen = !self.config.show_dock;
             // Windows moves the window at once but shows its new content a
             // few frames later: meanwhile the old dock, at the other
             // display's scale, flashed at the new place before sliding in.
@@ -547,13 +548,16 @@ impl App {
         };
         let bar_fullscreen = tracker::foreground_is_fullscreen(monitor.screen);
         let mut mirror_fullscreen = self.update_dock_mirrors_fullscreen()?;
-        let fullscreen = self.dock_monitor().map_or(bar_fullscreen, |dock| {
+        let covered = self.dock_monitor().map_or(bar_fullscreen, |dock| {
             if dock.screen == monitor.screen {
                 bar_fullscreen
             } else {
                 tracker::foreground_is_fullscreen(dock.screen)
             }
         });
+        // A Dock turned off in Settings stays hidden the way a covered one
+        // does, but needs no polling to come back.
+        let fullscreen = covered || !self.config.show_dock;
         if let Some(bar) = &mut self.menubar {
             // A lone bar has no other display's bar to tell it from.
             let followed = self
@@ -608,7 +612,7 @@ impl App {
         // closes or switches desktops. Poll only while our UI is hidden.
         // SAFETY: `self.input` is a live window on this UI thread.
         unsafe {
-            if fullscreen || ((bar_fullscreen || mirror_fullscreen) && self.menubar.is_some()) {
+            if covered || ((bar_fullscreen || mirror_fullscreen) && self.menubar.is_some()) {
                 SetTimer(
                     Some(self.input),
                     FULLSCREEN_TIMER,
@@ -619,8 +623,13 @@ impl App {
         }
         if fullscreen != self.fullscreen {
             muelle_shell::log::line(&format!(
-                "{} por pantalla completa (al frente: {})",
+                "{} {} (al frente: {})",
                 if fullscreen { "se oculta" } else { "vuelve" },
+                if self.config.show_dock {
+                    "por pantalla completa"
+                } else {
+                    "según el ajuste «Mostrar dock»"
+                },
                 tracker::foreground_class()
             ));
             let previous = self.fullscreen;
@@ -641,7 +650,7 @@ impl App {
                 return Err(error);
             }
         }
-        if !fullscreen && (!bar_fullscreen || self.menubar.is_none()) {
+        if !covered && (!bar_fullscreen || self.menubar.is_none()) {
             // SAFETY: This UI thread owns the timer.
             unsafe {
                 let _ = KillTimer(Some(self.input), FULLSCREEN_TIMER);

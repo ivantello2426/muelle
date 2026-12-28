@@ -32,10 +32,28 @@ use super::{
     ExitAnimation, HIDE_ANIMATION_DONE, HIDE_ANIMATION_TIMER, HIDE_FALLBACK_MS, HIDE_MS,
     ISLAND_HOVER_DELAY_MS, ISLAND_HOVER_TIMER, Island, IslandAction, MenuBar, PANEL_CLOSE_DONE,
     PANEL_CLOSE_FALLBACK_MS, PANEL_CLOSE_MS, PANEL_CLOSE_TIMER, POINTER_CHECK_MS, POINTER_TIMER,
-    REVEAL_MS,
+    REVEAL_MS, Span,
     controls::primary_button_pressed,
     window::{ISLAND_HOOK_WINDOW, hit_zones, outside_click_proc},
 };
+
+/// How far beside the island the pointer still counts as on it, in pixels.
+const ISLAND_SLOP: f32 = 24.0;
+
+/// Whether `x` (from the bar's left edge) is over the island or just beside it.
+pub(super) fn near_island(island: Span, x: f32) -> bool {
+    island.width() > 0.0 && x >= island.left - ISLAND_SLOP && x < island.right + ISLAND_SLOP
+}
+
+/// The part of the top edge that calls a hidden island: where it hangs, and
+/// nothing while it has nothing to show.
+pub(super) fn island_edge_zone(bounds: RECT, island: Span) -> Option<RECT> {
+    (island.width() > 0.0).then(|| RECT {
+        left: bounds.left + (island.left - ISLAND_SLOP) as i32,
+        right: bounds.left + (island.right + ISLAND_SLOP) as i32,
+        ..bounds
+    })
+}
 
 impl MenuBar {
     /// The pointer reached the top edge or left the bar.
@@ -263,10 +281,13 @@ impl MenuBar {
         if self.held.is_some() {
             return Ok(());
         }
+        // An island alone is only where it hangs: the rest of the top row
+        // belongs to the windows below it.
         let within_bar = point.x >= self.bounds.left
             && point.x < self.bounds.right
             && point.y >= self.bounds.top
-            && point.y < self.bounds.bottom;
+            && point.y < self.bounds.bottom
+            && (!self.widgets.island_only || near_island(self.triggers_span, x));
         // Include the gap between the island and its popup so crossing it
         // does not close the popup before the pointer reaches its controls.
         let within_panel = self.panel.is_some()
@@ -643,7 +664,12 @@ impl MenuBar {
                 );
             }
         }
-        edge_watch::set_menu_bar(self.hwnd, (self.visible && hidden).then_some(bounds));
+        let zone = if self.widgets.island_only {
+            island_edge_zone(bounds, self.triggers_span)
+        } else {
+            Some(bounds)
+        };
+        edge_watch::set_menu_bar(self.hwnd, zone.filter(|_| self.visible && hidden));
         self.release_music_if_hidden();
         self.sync_outside_click_hook()
     }

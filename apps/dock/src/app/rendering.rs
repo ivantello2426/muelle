@@ -220,6 +220,7 @@ impl App {
             bin_full: self.bin_full,
             auto_hide: self.config.auto_hide,
             smart_hide: self.config.smart_hide,
+            shown: self.config.show_dock,
             icon_size: self.config.icon_size,
             density: self.config.dock_density,
             max_scale: self.config.max_scale(),
@@ -336,7 +337,7 @@ impl App {
         );
         let frame = DockFrame::new(edge, (dock_x, dock_y), dock.height);
         // A hidden dock leaves the whole screen to maximized windows.
-        let strip = if self.config.hides_automatically() {
+        let strip = if self.config.hides_automatically() || !self.config.show_dock {
             0
         } else {
             (dock.height + margin + px(key.window_gap as f32)) as i32
@@ -542,7 +543,7 @@ impl App {
         self.render()?;
         // Last: reserving space is a synchronous call to Explorer (40-60 ms
         // measured), and the dock is already on screen meanwhile.
-        let automatic = self.config.hides_automatically();
+        let automatic = self.config.hides_automatically() || !self.config.show_dock;
         if let Some(appbar) = &mut self.appbar {
             // Auto-hide reserves zero height. Moving the dock must never
             // change the destination monitor's work area.

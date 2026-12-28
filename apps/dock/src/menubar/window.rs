@@ -42,6 +42,8 @@ pub(super) struct HitZones {
     pub(super) panel_bottom: i32,
     /// The speaker icon while its volume slider is open, else empty.
     pub(super) speaker: (i32, i32),
+    /// Only the island shows: the rest of the bar's row is not the bar's.
+    pub(super) island_only: bool,
 }
 
 impl HitZones {
@@ -57,7 +59,12 @@ impl HitZones {
     /// Whether the window lets the pointer through at `(x, y)`: below the
     /// bar, beside or under its popup.
     pub(super) fn passes(&self, x: i32, y: i32) -> bool {
-        y >= self.bar_bottom && (y >= self.panel_bottom || x < self.panel.0 || x >= self.panel.1)
+        let beside_island = self.island_only
+            && y < self.bar_bottom
+            && (x < self.triggers.0 || x >= self.triggers.1);
+        beside_island
+            || (y >= self.bar_bottom
+                && (y >= self.panel_bottom || x < self.panel.0 || x >= self.panel.1))
     }
 }
 

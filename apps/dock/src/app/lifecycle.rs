@@ -624,6 +624,10 @@ impl App {
     /// Explorer can block on taking over the taskbar, especially after it
     /// restarts. Coalesce notifications while the worker owns that request.
     pub(super) fn request_taskbar(&mut self, rebuild: bool) -> Result<()> {
+        if !self.config.hides_windows_taskbar() {
+            // Without a Dock or an island alone, the taskbar is Windows' again.
+            return self.give_back_taskbar();
+        }
         if self.taskbar_worker.is_some() {
             self.taskbar_retry |= rebuild;
             return Ok(());
@@ -646,6 +650,20 @@ impl App {
                 }
             },
         )?);
+        Ok(())
+    }
+
+    /// Shows the Windows taskbar again, in the background: like taking it
+    /// over, it is a synchronous Explorer call. Nothing waits for the answer;
+    /// a failure is logged and the guard still restores it when Muelle exits.
+    fn give_back_taskbar(&mut self) -> Result<()> {
+        thread::Builder::new()
+            .name("muelle-taskbar-back".into())
+            .spawn(|| {
+                if !taskbar::give_back() {
+                    muelle_shell::log::line("no se pudo devolver la barra de Windows");
+                }
+            })?;
         Ok(())
     }
 

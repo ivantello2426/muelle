@@ -264,6 +264,32 @@ fn native_settings_size_preview_applies_every_step_without_starting_other_servic
 }
 
 #[test]
+#[ignore = "Hidden test-owned Dock only; no settings writes, taskbar or work-area changes"]
+fn native_dock_turned_off_stays_hidden_and_reserves_no_space() -> Result<()> {
+    let _queue = queue()?;
+    let mut fixture = Fixture::new()?;
+    let app = &mut fixture.app;
+    app.config.menu_bar = false;
+    app.config.mascot = false;
+    app.config.weather = false;
+    app.config.check_updates = false;
+    app.config.auto_update = false;
+    // Nothing covers the screen, yet a Dock turned off in Settings stays hidden.
+    app.config.show_dock = false;
+    app.fullscreen = false;
+    app.update_fullscreen()?;
+    assert!(app.fullscreen);
+    app.refresh_dock()?;
+    let stage = app
+        .stage
+        .as_ref()
+        .ok_or_else(|| anyhow::anyhow!("missing Dock stage"))?;
+    assert!(!stage.key.shown);
+    assert!(app.dock_mirrors.is_empty());
+    Ok(())
+}
+
+#[test]
 #[ignore = "Own hidden windows and edge observer only; no taskbar, focus or settings changes"]
 fn native_fixed_display_is_retained_in_all_hiding_modes_and_rejects_other_edges() -> Result<()> {
     use windows::Win32::{Foundation::RECT, UI::WindowsAndMessaging::GetForegroundWindow};

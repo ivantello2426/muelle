@@ -523,6 +523,15 @@ export function App() {
             </>
           ) : section === "dock" ? (
             <>
+              <Card>
+                <Row label={t.showDock} hint={t.showDockHint}>
+                  <Toggle
+                    label={t.showDock}
+                    checked={config.showDock ?? true}
+                    onChange={(showDock) => update({ showDock })}
+                  />
+                </Row>
+              </Card>
               <Card title={t.groupAppearance}>
                 <VisualChoices<DockPosition>
                   label={t.dockPosition}
@@ -817,6 +826,17 @@ export function App() {
                     onChange={(menuBar) => update({ menuBar })}
                   />
                 </Row>
+                <SubRow
+                  label={t.menuBarIslandOnly}
+                  hint={t.menuBarIslandOnlyHint}
+                  open={config.menuBar && (config.menuBarMusic || config.aiUsage)}
+                >
+                  <Toggle
+                    label={t.menuBarIslandOnly}
+                    checked={config.menuBarIslandOnly ?? false}
+                    onChange={(menuBarIslandOnly) => update({ menuBarIslandOnly })}
+                  />
+                </SubRow>
                 <SubRow label={t.menuBarHidingMode} stacked open={config.menuBar}>
                   <VisualChoices<DockHidingMode>
                     label={t.menuBarHidingMode}

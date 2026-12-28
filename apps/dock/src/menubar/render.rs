@@ -156,6 +156,8 @@ impl MenuBar {
             height
         };
         let ink = if look.light { Ink::Dark } else { Ink::Light };
+        // Only the island: no bar behind it and none of the bar's contents.
+        let island_only = look.widgets.island_only;
 
         let root = c.CreateContainerVisual()?;
         root.SetSize(Vector2 {
@@ -165,12 +167,16 @@ impl MenuBar {
         let layers = root.Children()?;
         // Without transparency the bar is solid, as macOS draws it with
         // "Reduce transparency".
-        let fills = Theme::for_bar(appearance::Look {
-            material: look.material,
-            light: look.light,
-            glass: look.glass,
-        })
-        .fills(gfx)?;
+        let fills = if island_only {
+            Vec::new()
+        } else {
+            Theme::for_bar(appearance::Look {
+                material: look.material,
+                light: look.light,
+                glass: look.glass,
+            })
+            .fills(gfx)?
+        };
         for brush in &fills {
             let fill = c.CreateSpriteVisual()?;
             fill.SetSize(Vector2 {
@@ -208,7 +214,7 @@ impl MenuBar {
         // The right edge of the icon, while it shows.
         let mut icon_end = None;
         self.icon_center = None;
-        if look.widgets.circle {
+        if look.widgets.circle && !island_only {
             let shown = if look.widgets.icon == MenuBarIcon::Custom && self.picture.is_none() {
                 MenuBarIcon::Ring
             } else {
@@ -246,7 +252,7 @@ impl MenuBar {
                 left_end += px(CIRCLE_GAP);
             }
         }
-        if !look.app_name.is_empty() {
+        if !look.app_name.is_empty() && !island_only {
             let name = gfx.text_brush_fitted(
                 &look.app_name,
                 scale,
@@ -264,7 +270,7 @@ impl MenuBar {
             left_end += name.width;
         }
 
-        if let Some(lines) = &look.monitor {
+        if let Some(lines) = look.monitor.as_ref().filter(|_| !island_only) {
             let brushes = lines
                 .iter()
                 .map(|line| gfx.text_brush_sized(line, scale, MONITOR_FONT, false, ink))
@@ -421,6 +427,11 @@ impl MenuBar {
         if status.buttons.widgets {
             items.push((symbol(&[(glyph::WIDGETS, 1.0)])?, Action::Widgets));
         }
+        if island_only {
+            items.clear();
+            battery_label = None;
+            accessory_labels.clear();
+        }
         let mut speaker = None;
         for (index, (item, action)) in items.iter().enumerate() {
             let zone_right = right;
@@ -483,6 +494,10 @@ impl MenuBar {
             .max_by(|a, b| a.width().total_cmp(&b.width()))
             .filter(|span| span.width() >= px(120.0))
             .unwrap_or_default();
+        if island_only {
+            // The mascot walks along the bar, which is not there.
+            self.walk_span = Span::default();
+        }
         let speaker_zone = speaker.filter(|_| look.panel == Some(Island::Volume));
         self.volume_row_span = Span::default();
         if let Some((left, right)) = speaker_zone
@@ -573,6 +588,7 @@ impl MenuBar {
                 panel: span(self.panel_span.left, self.panel_span.right),
                 panel_bottom: screen.top + clickable_height as i32,
                 speaker: span(speaker_left, speaker_right),
+                island_only: look.widgets.island_only,
             }),
         );
         self.place()

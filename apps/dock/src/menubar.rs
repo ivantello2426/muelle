@@ -235,6 +235,8 @@ enum Action {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MenuBarWidgets {
+    /// Only the island, with no bar behind it (`Config::menu_bar_island_only`).
+    pub island_only: bool,
     pub island_style: IslandStyle,
     /// Expand the music or AI usage island on hover (`Config::menu_bar_island_hover_expand`).
     pub island_hover_expand: bool,
@@ -255,6 +257,7 @@ pub struct MenuBarWidgets {
 impl Default for MenuBarWidgets {
     fn default() -> Self {
         Self {
+            island_only: false,
             island_style: IslandStyle::Notch,
             island_hover_expand: false,
             music_visualizer: false,

@@ -152,7 +152,8 @@ impl MenuBar {
             look: None,
             zones: Vec::new(),
             visible: true,
-            auto_hide,
+            // An island alone stays out of sight until the pointer calls it.
+            auto_hide: auto_hide || widgets.island_only,
             hide_setting: auto_hide,
             smart: false,
             covered: false,
@@ -366,7 +367,8 @@ impl MenuBar {
 
     /// A change of setting applies at once, without animation.
     pub(super) fn apply_hiding(&mut self) -> Result<()> {
-        self.auto_hide = self.hide_setting || (self.smart && self.covered);
+        self.auto_hide =
+            self.hide_setting || self.widgets.island_only || (self.smart && self.covered);
         self.revealed = false;
         self.hide_until = None;
         // The reserved strip may change even when hiding does not.
@@ -375,9 +377,9 @@ impl MenuBar {
 
     /// Whether the bar keeps a strip of the screen for itself, so windows
     /// are maximized below it: only while it neither auto-hides nor hides
-    /// intelligently.
+    /// intelligently, and shows more than the island.
     pub(super) fn reserves(&self) -> bool {
-        !self.hide_setting && !self.smart
+        !self.hide_setting && !self.smart && !self.widgets.island_only
     }
 
     /// Where the bar is on screen, shown or not.
@@ -769,7 +771,11 @@ impl MenuBar {
         if !widgets.island_hover_expand {
             self.cancel_island_hover();
         }
+        let hiding_changed = self.widgets.island_only != widgets.island_only;
         self.widgets = widgets;
+        if hiding_changed {
+            self.apply_hiding()?;
+        }
         self.refresh(gfx)
     }
 
